@@ -27,10 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
       - name: Check patch scope
         run: |
-          git diff --check 6e7a21c07bcaa0cb3ba7323b93732be169d9864f HEAD
-          git diff --exit-code 07076a7d32365374a038a99a1c567ff70ca6ab2a HEAD -- shared
+          git diff --check fb0b0ee2cc6b9c3b05ad5c206e9478dd4b25536f HEAD
+          git diff --exit-code cf4094cf0d7defcd5f22d13cdfaab0c5503bad93 HEAD -- shared ui-compose apple
       - name: Shared JVM tests
         run: ./gradlew --console=plain :shared:jvmTest
+      - name: Compose compilation
+        run: ./gradlew --console=plain :ui-compose:compileTestKotlinJvm
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

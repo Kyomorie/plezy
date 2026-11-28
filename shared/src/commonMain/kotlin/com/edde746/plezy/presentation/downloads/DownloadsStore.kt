@@ -65,7 +65,12 @@ sealed interface DownloadsContent {
 }
 
 /** A content tab: its options and what it shows. */
-data class DownloadsTabState(val tab: DownloadsTab, val options: DownloadsOptionsState, val content: DownloadsContent)
+data class DownloadsTabState(
+    val tab: DownloadsTab,
+    val options: DownloadsOptionsState,
+    val content: DownloadsContent,
+    val hideSpoilers: Boolean = false,
+)
 
 /**
  * The Downloads screen.
@@ -213,12 +218,14 @@ class DownloadsStore(
     fun folderItems(folder: MediaItem): List<MediaItem> = controller.downloadedCollectionItems(folder.globalKey)
 
     /** [item] as its card ([downloadCard]): its stored poster, a folder's title count. */
-    fun card(item: MediaItem): MediaCardUi {
+    fun card(item: MediaItem): MediaCardUi = card(item, hideSpoilers.value)
+
+    fun card(item: MediaItem, hideSpoilers: Boolean): MediaCardUi {
         val stored = ServerId.tryParse(item.serverId)?.let { controller.getArtworkLocalPath(it, item.posterThumb()) }
         return downloadCard(
             item, stored ?: controller.getArtworkPath(item.globalKey),
             folderCount = if (item.isDownloadsFolder) folderItems(item).size else null,
-            hideSpoilers = hideSpoilers.value,
+            hideSpoilers = hideSpoilers,
         )
     }
 
@@ -260,7 +267,7 @@ class DownloadsStore(
                 val hiddenLabel = row.node.metadata?.hiddenEpisodeLabel(hideSpoilers.value)
                 if (hiddenLabel == null) row else row.copy(node = row.node.copy(title = hiddenLabel))
             } else emptyList(),
-            tab = tabOptions?.let { DownloadsTabState(selected, it.state.value, content(selected, it)) },
+            tab = tabOptions?.let { DownloadsTabState(selected, it.state.value, content(selected, it), hideSpoilers.value) },
             retryFailed = controller.hasFailedDownloads,
             banner = warning.banner(diagnostics.value, pending),
             libraryFilterValues = libraryFilterValues(controller.downloadedLibraries) { serverNameOf(it) ?: it },

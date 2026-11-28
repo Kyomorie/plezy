@@ -153,6 +153,7 @@ class SystemShelfTest {
         val hidden = home.published.last().items.single()
         assertEquals("Show", hidden.title)
         assertNull(hidden.episodeTitle)
+        assertEquals("Show - S2 E5", TopShelfPayload.label(hidden))
         assertNull(hidden.description)
         assertEquals(5, hidden.episodeNumber)
         shelf.sync("owner-a", listOf(episode.copy(viewCount = 1)), client, hideSpoilers = true)

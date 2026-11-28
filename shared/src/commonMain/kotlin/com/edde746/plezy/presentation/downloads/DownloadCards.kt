@@ -15,6 +15,7 @@ import com.edde746.plezy.presentation.browse.MediaCardUi
 fun downloadCard(item: MediaItem, artworkPath: String?, folderCount: Int? = null, hideSpoilers: Boolean = false): MediaCardUi {
     val hiddenLabel = item.hiddenEpisodeLabel(hideSpoilers)
     val caption = when {
+        hiddenLabel != null -> hiddenLabel.takeIf { item.grandparentTitle != null }
         item.isEpisode -> listOfNotNull(
             item.grandparentTitle,
             if (item.parentIndex != null && item.index != null) "S${item.parentIndex} E${item.index}" else null,
