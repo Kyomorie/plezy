@@ -1,0 +1,42 @@
+name: Validate KMP spoiler titles
+
+on:
+  push:
+    branches: [ci/kmp-hide-episode-title-spoilers]
+
+permissions:
+  contents: read
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLEZY_ANDROID: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            27
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
+      - name: Check patch scope
+        run: |
+          git diff --check 6e7a21c07bcaa0cb3ba7323b93732be169d9864f HEAD
+          git diff --exit-code 07076a7d32365374a038a99a1c567ff70ca6ab2a HEAD -- shared
+      - name: Shared JVM tests
+        run: ./gradlew --console=plain :shared:jvmTest
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: test-reports-kmp-spoiler-titles
+          path: |
+            shared/build/test-results/
+            shared/build/reports/tests/
+          if-no-files-found: ignore
