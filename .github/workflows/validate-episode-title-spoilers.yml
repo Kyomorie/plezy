@@ -1,4 +1,4 @@
-name: Validate playlist and download spoiler protection
+name: Validate complete episode title spoiler protection
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=082ad1d634b413f8c26c2a3bd327a489b7808459
+          base=b3d4e66da12e340c8653c777f85aef5bb777ad97
           git diff --check "$base" HEAD
           git diff --name-only "$base" HEAD -- lib test > "$RUNNER_TEMP/changed-files"
           grep -E '\.dart$' "$RUNNER_TEMP/changed-files" | grep -vE '\.(g|freezed)\.dart$' > "$RUNNER_TEMP/dart-files"
@@ -50,10 +50,18 @@ jobs:
           git diff --check
           git diff --exit-code -- lib test
 
+      - name: Check code generation
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
+        run: scripts/codegen.sh --check
+
+      - name: Check translation hygiene
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: python3 scripts/checks/clean_translations.py --check --strict
+
       - name: Analyze
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
         run: flutter analyze
 
-      - name: Playlist and download regression tests
+      - name: Focused regression tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
-        run: scripts/run_tests.sh test/screens/playlist/playlist_item_card_test.dart test/screens/playlist_detail_screen_test.dart test/widgets/download_tree_view_test.dart
+        run: scripts/run_tests.sh test/utils/content_utils_test.dart test/widgets/player_queue_spoilers_test.dart test/screens/video_player/player_prompt_overlays_test.dart test/services/system_shelf_service_test.dart test/widgets/media_card_full_card_test.dart test/screens/media_detail_screen_test.dart test/widgets/media_context_menu_test.dart test/screens/playlist/playlist_item_card_test.dart test/screens/playlist_detail_screen_test.dart test/widgets/download_tree_view_test.dart
