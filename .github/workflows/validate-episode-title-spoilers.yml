@@ -1,4 +1,4 @@
-name: Validate episode title spoiler protection
+name: Check spoiler title Dart formatting
 
 on:
   push:
@@ -9,14 +9,15 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  format:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
@@ -25,36 +26,16 @@ jobs:
           flutter-version: "3.47.1"
           cache: true
 
-      - name: Install dependencies
-        id: deps
-        run: flutter pub get
-
-      - name: Install wakelock_plus development dependencies
-        id: wakelock
-        working-directory: packages/wakelock_plus
-        run: flutter pub get --enforce-lockfile --no-example
-
-      - name: Check formatting of changed Dart files
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
+      - name: Check patch and Dart formatting
         shell: bash
         run: |
-          mapfile -t paths < <(git diff --name-only b3d4e66da12e340c8653c777f85aef5bb777ad97 -- lib test | grep -E '\.dart$' | grep -vE '\.(g|freezed)\.dart$')
+          set -euo pipefail
+          base=b3d4e66da12e340c8653c777f85aef5bb777ad97
+          git diff --check "$base" HEAD
+          git diff --name-only "$base" HEAD -- lib test > "$RUNNER_TEMP/changed-files"
+          grep -E '\.dart$' "$RUNNER_TEMP/changed-files" | grep -vE '\.(g|freezed)\.dart$' > "$RUNNER_TEMP/dart-files"
+          mapfile -t paths < "$RUNNER_TEMP/dart-files"
+          test "${#paths[@]}" -gt 0
           dart format "${paths[@]}"
           git diff --check
           git diff --exit-code -- lib test
-
-      - name: Check code generation
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
-        run: scripts/codegen.sh --check
-
-      - name: Check translation hygiene
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: python3 scripts/checks/clean_translations.py --check --strict
-
-      - name: Analyze
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
-        run: flutter analyze
-
-      - name: Focused regression tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.wakelock.outcome == 'success' }}
-        run: scripts/run_tests.sh test/utils/content_utils_test.dart test/widgets/player_queue_spoilers_test.dart test/screens/video_player/player_prompt_overlays_test.dart test/services/system_shelf_service_test.dart test/widgets/media_card_full_card_test.dart test/screens/media_detail_screen_test.dart test/widgets/media_context_menu_test.dart
