@@ -9,6 +9,7 @@ import com.edde746.plezy.downloads.deleteDownloadsFolder
 import com.edde746.plezy.downloads.setDownloadsFolderWatched
 import com.edde746.plezy.model.MediaFilterValue
 import com.edde746.plezy.model.MediaItem
+import com.edde746.plezy.model.hiddenEpisodeLabel
 import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.parseGlobalKey
 import com.edde746.plezy.model.ServerId
@@ -116,6 +117,7 @@ class DownloadsStore(
     val dialogs: DownloadDialogs,
     val deletion: SmartDeletion,
     parentScope: CoroutineScope,
+    private val hideSpoilers: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     private val scope = parentScope.childScope()
 
@@ -136,7 +138,7 @@ class DownloadsStore(
             combine(controller.changes, diagnostics) { _, _ -> }.collect { publish() }
         }
         scope.launch {
-            merge(*options.values.map { it.state }.toTypedArray()).collect { publish() }
+            merge(*options.values.map { it.state }.toTypedArray(), hideSpoilers).collect { publish() }
         }
     }
 
@@ -154,7 +156,10 @@ class DownloadsStore(
     /** Runs [action] on [node]; deleting asks first. */
     fun perform(node: DownloadTreeNode, action: DownloadRowAction) {
         scope.launch {
-            if (action.confirms && !confirmDelete(node.title)) return@launch
+            val confirmationTitle = node.metadata?.takeIf { it.isEpisode }?.let { episode ->
+                episode.index?.let { T.common.episodeNumberTitle(it.toString(), episode.title.orEmpty()) } ?: episode.title.orEmpty()
+            } ?: node.title
+            if (action.confirms && !confirmDelete(confirmationTitle)) return@launch
             when (action) {
                 DownloadRowAction.PAUSE -> controller.pauseDownload(node.key)
                 DownloadRowAction.RESUME -> resume(node.key)
@@ -210,7 +215,11 @@ class DownloadsStore(
     /** [item] as its card ([downloadCard]): its stored poster, a folder's title count. */
     fun card(item: MediaItem): MediaCardUi {
         val stored = ServerId.tryParse(item.serverId)?.let { controller.getArtworkLocalPath(it, item.posterThumb()) }
-        return downloadCard(item, stored ?: controller.getArtworkPath(item.globalKey), folderCount = if (item.isDownloadsFolder) folderItems(item).size else null)
+        return downloadCard(
+            item, stored ?: controller.getArtworkPath(item.globalKey),
+            folderCount = if (item.isDownloadsFolder) folderItems(item).size else null,
+            hideSpoilers = hideSpoilers.value,
+        )
     }
 
     /** A music album header's or track's stored artwork (a local file). */
@@ -247,7 +256,10 @@ class DownloadsStore(
         val tabOptions = options[selected]
         mutableState.value = DownloadsUiState(
             selected = selected,
-            tree = if (tabOptions == null) flattenDownloadTree(buildDownloadTree(downloads, controller.metadata), expanded) else emptyList(),
+            tree = if (tabOptions == null) flattenDownloadTree(buildDownloadTree(downloads, controller.metadata), expanded).map { row ->
+                val hiddenLabel = row.node.metadata?.hiddenEpisodeLabel(hideSpoilers.value)
+                if (hiddenLabel == null) row else row.copy(node = row.node.copy(title = hiddenLabel))
+            } else emptyList(),
             tab = tabOptions?.let { DownloadsTabState(selected, it.state.value, content(selected, it)) },
             retryFailed = controller.hasFailedDownloads,
             banner = warning.banner(diagnostics.value, pending),
