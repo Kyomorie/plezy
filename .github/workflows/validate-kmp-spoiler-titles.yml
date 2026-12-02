@@ -27,8 +27,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
       - name: Check patch scope
         run: |
-          git diff --check fb0b0ee2cc6b9c3b05ad5c206e9478dd4b25536f HEAD
-          git diff --exit-code cf4094cf0d7defcd5f22d13cdfaab0c5503bad93 HEAD -- shared ui-compose apple
+          git diff --check cd1a5c468a2193742e1389f497bd387a960e94ef HEAD
+          git diff --exit-code 2e5395fbcdc1852f69b0518da2b5e3b157b9023d HEAD -- . ':(exclude).github/workflows/validate-kmp-spoiler-titles.yml'
       - name: Shared JVM tests
         run: ./gradlew --console=plain :shared:jvmTest
       - name: Compose compilation
